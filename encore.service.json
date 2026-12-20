@@ -1,0 +1,11 @@
+{
+  "$schema": "https://encore.dev/schemas/service.schema.json",
+  "name": "kobako",
+  "lang": "typescript",
+  "dev": { "script": "dev" },
+  "frontend": {},
+  "api": {
+    "specs": [{ "type": "http", "name": "site", "prefix": "/" }],
+    "expose": [{ "gateway": "web", "path": "/{*rest}" }]
+  }
+}

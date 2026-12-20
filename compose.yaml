@@ -1,0 +1,23 @@
+services:
+  app:
+    build: .
+    ports: ["8080:3000"]
+    environment:
+      MONGODB_URL: mongodb://mongo:27017/kobako
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?задайте ADMIN_PASSWORD в .env}
+    depends_on:
+      mongo: { condition: service_healthy }
+    restart: unless-stopped
+  mongo:
+    image: mongo:8
+    # без пароля, поэтому порт открыт только для этого компьютера
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongo:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+volumes:
+  mongo:
