@@ -3,18 +3,32 @@ services:
     build: .
     ports: ["8080:3000"]
     environment:
-      MONGODB_URL: mongodb://mongo:27017/kobako
+      MONGODB_URL: mongodb://mongo:27017/kobako?replicaSet=kobako&directConnection=true
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?задайте ADMIN_PASSWORD в .env}
     depends_on:
       mongo: { condition: service_healthy }
     restart: unless-stopped
   mongo:
     image: mongo:8
+    command: ["mongod", "--replSet", "kobako", "--bind_ip_all"]
     # без пароля, поэтому порт открыт только для этого компьютера
     ports: ["127.0.0.1:27017:27017"]
     volumes: ["mongo:/data/db"]
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      test:
+        - CMD
+        - mongosh
+        - mongodb://127.0.0.1:27017/admin?directConnection=true
+        - --quiet
+        - --eval
+        - |
+          const admin = db.getSiblingDB('admin');
+          try { admin.runCommand({ replSetGetStatus: 1 }); }
+          catch (e) {
+            if (e.code !== 94) throw e;
+            rs.initiate({ _id: 'kobako', members: [{ _id: 0, host: 'mongo:27017' }] });
+          }
+          if (!admin.runCommand({ hello: 1 }).isWritablePrimary) quit(1);
       interval: 5s
       timeout: 5s
       retries: 12

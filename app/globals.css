@@ -5,7 +5,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--inter),
 h1,h2,h3{font-family:var(--oswald),Impact,sans-serif;line-height:1.05;margin:0}
 .band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
 .in{max-width:1240px;margin:0 auto}
-a{color:inherit}button,input,select{font:inherit;font-size:16px;color:inherit}
+a{color:inherit}button:where(:not(.obsidian-dashboard-shell button)),input,select{font:inherit;font-size:16px;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 html{scroll-padding-top:84px;scroll-behavior:smooth}
@@ -522,3 +522,43 @@ button:active,.hb a:active,.soc a:active{transform:scale(.95)}
 .acc{display:grid;gap:12px}
 .ost{margin-left:auto}
 @media(max-width:600px){.accb{width:40px;padding:0}}
+
+.lot-photos{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.lot-photos img{display:block;width:100%;min-width:0;height:100%;max-height:320px;object-fit:contain;border-radius:10px}
+.ph .lot-photos{position:absolute;inset:10px}
+.ph .lot-photos img{object-fit:cover}
+.mbox>.lot-photos{padding:16px}
+.mbox>.lot-photos img{max-height:220px}
+.lot .lt .lot-photos img,.cabinet-lot .lot-photos img{max-height:90px}
+.ci .lot-photos img,.rt .lot-photos img,.ct .lot-photos img{max-height:65px}
+.sbox .lot-photos img{width:auto;max-width:100%;max-height:100px}
+.cabinet{width:min(1050px,100%);height:min(720px,calc(100dvh - 32px));border-radius:20px;overflow:hidden}
+.cabinet-content{padding:16px;display:grid;gap:12px}
+.cabinet-lot{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px}
+.cabinet-lot>div:not(.lot-photos){flex:1;min-width:150px}
+.cabinet-lot p{margin:4px 0}
+.cabinet-lot .lot-photos{width:72px}
+.cabinet-status,.cabinet-notice small{display:inline-block;padding:2px 8px;border-radius:10px;background:var(--soft);font-size:13px}
+.cabinet-status.lot-ok{background:light-dark(#e0f6e7,#193329)}
+.cabinet-status.lot-no{background:light-dark(#fde8ec,#461e29)}
+.cabinet-notice{display:flex;gap:12px;justify-content:space-between;align-items:center;text-align:left;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.cabinet-notice small{margin-inline-start:8px}
+.workflow-form{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:8px}
+.workflow-form input,.workflow-form button,.workflow-form select{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:4px 8px}
+@media(max-width:700px){.cabinet{height:94dvh;border-radius:20px 20px 0 0}}
+
+.cabinet .obsidian-dashboard-shell{
+  --obsidian-dashboard-shell-background:var(--card);
+  --obsidian-dashboard-shell-sidebar:var(--soft);
+  --obsidian-dashboard-shell-panel:var(--soft);
+  --obsidian-dashboard-shell-foreground:var(--ink);
+  --obsidian-dashboard-shell-text-subtle:var(--mute);
+  --obsidian-dashboard-shell-control:var(--card);
+  --obsidian-dashboard-shell-border:var(--line);
+  --obsidian-dashboard-shell-muted:color-mix(in srgb,var(--ink) 8%,var(--card));
+  --obsidian-dashboard-shell-hover:color-mix(in srgb,var(--ink) 6%,transparent);
+  --obsidian-dashboard-shell-accent:var(--hot);
+  --obsidian-dashboard-shell-accent-hover:#b9183d;
+  --obsidian-dashboard-shell-accent-shadow:none;
+}
+.cabinet h2:has(#accT){font-family:inherit;font-weight:700}

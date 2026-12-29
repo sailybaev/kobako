@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { Filters } from '@/lib/data';
+import type { Filters, Lot } from '@/lib/data';
 import type { Lang } from '@/lib/i18n';
 import { petalBurst, still } from '@/lib/motion';
 import { useShop } from '@/lib/store';
@@ -18,6 +18,8 @@ export default function Shop() {
   const { lang, setLang, t, visible } = useShop();
   const [filters, setFilters] = useState<Filters>({ q: '', cat: 'all', sort: 'new', ex: false, stock: true, fav: false, min: '', max: '' });
   const [overlay, setOverlay] = useState<null | 'cart' | 'detail' | 'sell' | 'admin' | 'account'>(null);
+  const [editing, setEditing] = useState<Lot>();
+  const openSell = (lot?: Lot) => { setEditing(lot); setOverlay('sell') };
   const [detail, setDetail] = useState<{ id: string; from: DOMRect } | null>(null);
   const [picked, setPicked] = useState<Lang | null>(null);
   const [swap, setSwap] = useState('');
@@ -65,13 +67,13 @@ export default function Shop() {
       <Header q={filters.q} onSearch={q => patch({ q })} picked={picked ?? lang} onLang={changeLang} onCart={() => setOverlay('cart')} onAccount={() => setOverlay('account')} />
       <Hero />
       <Catalog filters={filters} patch={patch} onOpen={openDetail} />
-      <Sell onSell={() => setOverlay('sell')} />
+      <Sell onSell={() => openSell()} />
       <Safe />
       <Help />
       <Footer onAdmin={() => setOverlay('admin')} />
       <Detail open={active === 'detail'} product={product} from={detail?.from} onOpen={openDetail} onClose={close} />
-      <SellForm open={active === 'sell'} onClose={close} />
-      <Account open={active === 'account'} onClose={close} />
+      {active === 'sell' && <SellForm lot={editing} onClose={() => setOverlay(editing ? 'account' : null)} onAccount={() => setOverlay('account')} />}
+      <Account open={active === 'account'} onClose={close} onSell={openSell} />
       {active === 'admin' && <Admin onClose={close} />}
       <Cart open={active === 'cart'} onClose={close} onAccount={() => setOverlay('account')} />
     </div>

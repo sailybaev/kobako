@@ -1,11 +1,20 @@
 import { IC, ICON, boxSVG } from '@/lib/art';
+import { photoUrl, type PhotoSlot } from '@/lib/data';
 import { useShop } from '@/lib/store';
 
 // display:contents — обёртка не участвует в раскладке, стили видят svg как прямого потомка
 export const Svg = ({ html }: { html: string }) =>
   <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: html }} />;
 
-export const Box = ({ p }: { p: { id: string; col: string } }) => <Svg html={boxSVG(p.col, true, p.id)} />;
+export function LotPhotos({ id, photos }: { id: string; photos: PhotoSlot[] }) {
+  const { t } = useShop();
+  return <div className="lot-photos">{photos.map(slot => (
+    <img key={slot} loading="lazy" src={photoUrl(id, slot)} alt={t(slot === 'figure' ? 'Фото фигурки' : 'Фото коробки')} />
+  ))}</div>;
+}
+
+export const Box = ({ p }: { p: { id: string; col: string; photos?: PhotoSlot[] } }) =>
+  p.photos?.length ? <LotPhotos id={p.id.slice(1)} photos={[p.photos.includes('figure') ? 'figure' : p.photos[0]]} /> : <Svg html={boxSVG(p.col, true, p.id)} />;
 
 export const Mark = () => <span className="mark"><Svg html={ICON} /></span>;
 

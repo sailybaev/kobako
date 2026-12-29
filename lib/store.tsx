@@ -1,16 +1,16 @@
 'use client';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PRODUCTS, lotToProduct, type Lot, type Order } from './data';
+import { PRODUCTS, lotToProduct, type AccountNotice, type Lot, type Order } from './data';
 import { translate, type Lang } from './i18n';
 
 // Заказы, лоты и скрытые товары лежат в MongoDB за /api.
 // Вход покупателя и админа — cookie, которые ставит сервер. Корзина, избранное и язык — только в этом браузере.
-type Server = { admin: boolean; lots: Lot[]; hidden: string[]; orders: Order[]; account: { email: string; orders: Order[] } | null };
+type Server = { admin: boolean; lots: Lot[]; hidden: string[]; orders: Order[]; account: { email: string; orders: Order[]; lots: Lot[]; notices: AccountNotice[] } | null };
 
 const read = <V,>(k: string, d: V): V => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d } catch { return d } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } };
-const api = async (method: string, path: string, data?: object) => {
-  const r = await fetch('/api/' + path, { method, headers: { 'Content-Type': 'application/json' }, body: data && JSON.stringify(data) });
+const api = async (method: string, path: string, data?: object | FormData) => {
+  const r = await fetch('/api/' + path, { method, headers: data instanceof FormData ? undefined : { 'Content-Type': 'application/json' }, body: data instanceof FormData ? data : data && JSON.stringify(data) });
   if (!r.ok) throw Object.assign(new Error(r.status === 401 ? 'нет доступа' : 'ошибка сервера ' + r.status), { status: r.status });
   return r.text();
 };
@@ -22,15 +22,18 @@ function useStore() {
   const [server, setServer] = useState<Server>({ admin: false, lots: [], hidden: [], orders: [], account: null });
   const [offline, setOffline] = useState(false);
   const last = useRef('');
+  const loadVersion = useRef(0);
   const { admin, lots, orders, account } = server;
 
   const load = async () => {
+    const version = ++loadVersion.current;
     try {
       const text = await api('GET', 'shop');
+      if (version !== loadVersion.current) return;
       setOffline(false);
       // без изменений не перерисовываем каталог
       if (text !== last.current) { last.current = text; setServer(JSON.parse(text)) }
-    } catch (e) { console.warn(e); setOffline(true) }
+    } catch (e) { console.warn(e); if (version === loadVersion.current) setOffline(true) }
   };
 
   useEffect(() => {
@@ -64,20 +67,24 @@ function useStore() {
       setFav(f); write('polka-fav', f);
     },
     async saveOrder(o: Order) {
-      try { await api('POST', 'orders', o); if (admin || account) load(); return true } catch (e) { console.warn(e) }
-      const old = read<unknown>('polka-orders', []);
-      write('polka-orders', [...(Array.isArray(old) ? old : []), o]);
-      return false;
+      try {
+        return JSON.parse(await api('POST', 'orders', o)) as Pick<Order, 'oid' | 'total'>;
+      } finally { void load() }
     },
-    async saveLot(l: Lot) {
-      try { await api('POST', 'lots', l); if (admin) load(); return true } catch (e) { console.warn(e); return false }
+    async saveLot(form: FormData, edit: boolean) {
+      await api(edit ? 'PUT' : 'POST', 'lots', form);
+      await load();
+    },
+    async markRead(n: AccountNotice) {
+      await api('PATCH', 'account', { id: n.id, target: n.target, kind: n.kind });
+      await load();
     },
     async signIn(email: string, password: string, register: boolean) { await api('POST', 'account', { email, password, register }); await load() },
     async signOut() { await api('DELETE', 'account'); await load() },
     async login(password: string) { await api('POST', 'session', { password }); await load() },
     async logout() { await api('DELETE', 'session'); await load() },
-    async setLotStatus(id: string, status: 'ok' | 'no' | 'off') { await api('PATCH', 'lots', { id, status }); await load() },
-    async setOrderStatus(id: string, status: string) { await api('PATCH', 'orders', { id, status }); await load() },
+    async setLotStatus(id: string, status: 'ok' | 'no' | 'off', reason?: string, own?: boolean) { await api('PATCH', 'lots', { id, status, reason, own }); await load() },
+    async setOrderStatus(id: string, status: string, tracking?: string, own?: boolean) { await api('PATCH', 'orders', { id, status, tracking, own }); await load() },
     async setHidden(id: string, off: boolean) {
       await api('PUT', 'hidden', { id, off });
       await load();

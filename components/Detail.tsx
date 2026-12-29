@@ -5,7 +5,7 @@ import { BIO, type Lang, type T } from '@/lib/i18n';
 import { still, wow } from '@/lib/motion';
 import { useShop } from '@/lib/store';
 import AddButton from './AddButton';
-import { Box, ExBadge, Svg } from './Art';
+import { Box, ExBadge, LotPhotos, Svg } from './Art';
 
 const exText = (s: string, lang: Lang, t: T) => lang === 'ru' ? s : s.replace(/Эксклюзив/, t('Эксклюзив'))
   .replace(/металлик/i, t('Металлик').toLowerCase()).replace(/флок/i, t('Флок').toLowerCase());
@@ -38,14 +38,14 @@ export default function Detail({ open, product: p, from, onOpen, onClose }: {
       <div className={open ? 'mbox flip' : 'mbox'} ref={box}>
         {p && <Fragment key={p.id}>
           <button type="button" className="mx" ref={x} aria-label={t('Закрыть')} onClick={onClose}>×</button>
-          <div className="mimg">
+          {p.photos?.length ? <LotPhotos id={p.id.slice(1)} photos={p.photos} /> : <div className="mimg">
             <div className={'scene sc-' + p.c}><i className="sm" /><Svg html={sceneArt(p.c)} /></div>
             <i className="glow" />
             <div className="bx"><Svg html={boxSVG(p.col, false)} /></div>
             <div className="fg"><Svg html={fig(p.col, p.id)} /></div>
             {p.no && <span className="no">{p.no}</span>}
             {p.ex && <ExBadge ex={p.ex} name={p.name} />}
-          </div>
+          </div>}
           <div className="minfo">
             <small>{t(p.u)}</small><h2 id="mdT">{t(p.name)}</h2>
             <div className="pr">{rub(p.price)}{p.old > 0 && <s>{rub(p.old)}</s>}</div>

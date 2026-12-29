@@ -28,3 +28,10 @@ test('подмена цены в заказе заметна', () => {
   assert.equal(orderMismatch(order(1, 2), PRODUCTS), true);
   assert.equal(orderMismatch(order(11490, 100), PRODUCTS), true);
 });
+
+test('идентификатор лота сохраняется в заказе целиком', () => {
+  const id = 'u' + 'a'.repeat(32);
+  const [order] = cleanOrders([{ lines: [{ id, qty: 1 }, { id: { toString: null } }] }]);
+  assert.equal(order.lines[0].id, id);
+  assert.equal(order.lines[1].id, '');
+});

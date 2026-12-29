@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Oswald, Unbounded } from 'next/font/google';
 import './globals.css';
+import './dashboard-utilities.css';
 
 const inter = Inter({ subsets: ['cyrillic', 'latin'], weight: ['400', '600', '700'], variable: '--inter' });
 const oswald = Oswald({ subsets: ['cyrillic', 'latin'], weight: ['500', '700'], variable: '--oswald' });

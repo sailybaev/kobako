@@ -1,8 +1,9 @@
 import { MongoServerError } from 'mongodb';
 import { NextResponse, type NextRequest } from 'next/server';
 import { body, fail, hashPassword, verifyPassword } from '@/lib/auth';
-import { users } from '@/lib/db';
-import { USER_AGE, USER_COOKIE, endSession, startSession, tooMany } from '@/lib/users';
+import { sid } from '@/lib/data';
+import { lots, orders, users } from '@/lib/db';
+import { USER_AGE, USER_COOKIE, currentUser, endSession, startSession, tooMany } from '@/lib/users';
 
 export async function POST(req: NextRequest) {
   const { email: raw, password, register } = await body(req);
@@ -29,4 +30,17 @@ export async function DELETE(req: NextRequest) {
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(USER_COOKIE);
   return res;
+}
+
+export async function PATCH(req: NextRequest) {
+  const email = await currentUser(req);
+  if (!email) return fail(401);
+  const { id, target, kind } = await body(req);
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id) || (kind !== 'lot' && kind !== 'order')) return fail(400);
+  const filter = { _id: sid(target), 'notices.id': id };
+  const update = { $set: { 'notices.$.read': true } };
+  const result = kind === 'lot'
+    ? await lots().updateOne({ ...filter, owner: email }, update)
+    : await orders().updateOne({ ...filter, email }, update);
+  return result.matchedCount ? Response.json({ ok: true }) : fail(404);
 }

@@ -1,16 +1,25 @@
 export type Product = {
   id: string; name: string; u: string; c: string; price: number; old: number; no: string; ex: string;
-  s: string; cond: string; col: string; stock: boolean; bio: string; bi?: number; at?: number;
+  s: string; cond: string; col: string; stock: boolean; bio: string; bi?: number; at?: number; photos?: PhotoSlot[];
 };
+export const PHOTO_SLOTS = ['figure', 'box'] as const;
+export type PhotoSlot = typeof PHOTO_SLOTS[number];
+export const PHOTO_LIMIT = 1024 * 1024;
+export const photoUrl = (id: string, slot: PhotoSlot) => `/api/lots/photo?id=${encodeURIComponent(id)}&slot=${slot}`;
+export const LOT_STATUS = { wait: 'На модерации', ok: 'Одобрен', no: 'Отклонён', off: 'Снят с продажи' } as const;
+export type Notice = { id: string; status: 'ok' | 'no' | 'sent' | 'cancel'; at: number; read?: boolean };
+export type AccountNotice = Notice & { kind: 'lot' | 'order'; target: string; title: string };
 export type LotStatus = 'wait' | 'ok' | 'no' | 'off';
 export type Lot = {
   lid: string; at: number; name: string; c: string; price: number; cond: string; ex: string;
-  seller: string; col: string; status: LotStatus;
+  seller: string; col: string; status: LotStatus; photos?: PhotoSlot[]; rejection?: string;
+  reserved?: boolean;
 };
 export type OrderLine = { id: string; name: string; u?: string; price: number; qty: number };
 export type Order = {
   oid: string; at: number; name: string; phone: string; addr: string; lines: OrderLine[]; total: number; status: string;
   email?: string; // аккаунт покупателя, ставит только сервер
+  tracking?: string;
 };
 export type Filters = {
   q: string; cat: string; sort: 'new' | 'cheap' | 'exp'; ex: boolean; stock: boolean; fav: boolean; min: string; max: string;
@@ -76,29 +85,33 @@ export const rub = (n: number) => (Number(n) || 0).toLocaleString('ru-RU') + ' �
 export const catName = (c: string) => CATS.find(x => x[0] === c)?.[1] ?? 'Другое';
 
 // всё, что пришло из базы или localStorage, приводим к безопасному виду
-export const sid = (s: unknown) => String(s ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 32);
-const str = (s: unknown, n: number) => String(s ?? '').slice(0, n);
-const num = (x: unknown) => { const n = Math.round(Number(x)); return isFinite(n) && n > 0 ? n : 0 };
+const scalar = (v: unknown) => typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+export const sid = (s: unknown, max = 32) => scalar(s).replace(/[^a-z0-9]/gi, '').slice(0, max);
+const str = (s: unknown, n: number) => scalar(s).slice(0, n);
+const num = (x: unknown) => {
+  const n = Math.round(Number(scalar(x)));
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
 const oneOf = <V extends string>(v: unknown, list: readonly V[], def: V) => list.includes(v as V) ? v as V : def;
 type Raw = Record<string, unknown>;
 const raws = (v: unknown, max: number): Raw[] =>
   (Array.isArray(v) ? v : []).slice(0, max).filter(x => x && typeof x === 'object');
 
 export const cleanLots = (v: unknown): Lot[] => raws(v, 200).map(l => ({
-  lid: sid(l.lid), at: Number(l.at) || 0, name: str(l.name, 60),
+  lid: sid(l.lid), at: num(l.at), name: str(l.name, 60),
   c: oneOf(l.c, CATS.map(c => c[0]).filter(c => c !== 'all'), 'other'),
   price: num(l.price), cond: oneOf(l.cond, CONDS, CONDS[0]), ex: str(l.ex, 40), seller: str(l.seller, 40),
   col: oneOf(l.col, COLS, COLS[0]), status: oneOf(l.status, ['wait', 'ok', 'no', 'off'] as const, 'wait'),
 }));
 export const cleanOrders = (v: unknown): Order[] => raws(v, 500).map(o => ({
-  oid: sid(o.oid), at: Number(o.at) || 0, name: str(o.name, 60), phone: str(o.phone, 30), addr: str(o.addr, 160),
+  oid: sid(o.oid), at: num(o.at), name: str(o.name, 60), phone: str(o.phone, 30), addr: str(o.addr, 160),
   status: oneOf(o.status, Object.keys(STATUS), 'new'), total: num(o.total),
-  lines: raws(o.lines, 50).map(l => ({ id: sid(l.id), name: str(l.name, 60), price: num(l.price), qty: Math.min(num(l.qty), 99) })),
+  lines: raws(o.lines, 50).map(l => ({ id: sid(l.id, 33), name: str(l.name, 60), price: num(l.price), qty: Math.min(num(l.qty), 99) })),
 }));
 
 export const lotToProduct = (l: Lot): Product => ({
   id: 'u' + l.lid, name: l.name, u: catName(l.c), c: l.c, price: l.price, old: 0, no: '', ex: l.ex, s: l.seller,
-  cond: l.cond, col: l.col, stock: true, at: l.at,
+  cond: l.cond, col: l.col, stock: !l.reserved, at: l.at, photos: l.photos,
   bio: 'Лот от продавца площадки. Подробности уточняйте у продавца после заказа.',
 });
 
@@ -112,7 +125,15 @@ export function filterProducts(list: Product[], f: Filters, fav: Record<string, 
     f.sort === 'cheap' ? a.price - b.price : f.sort === 'exp' ? b.price - a.price : (b.at || 0) - (a.at || 0));
 }
 
-// цены в заказе приходят от покупателя: сверяем их с каталогом
+// Исторические цены могут отличаться от текущих цен каталога.
 export const orderMismatch = (o: Order, catalog: Product[]) =>
   o.lines.some(l => catalog.find(p => p.id === l.id)?.price !== l.price) ||
   o.total !== o.lines.reduce((s, l) => s + l.price * l.qty, 0);
+
+export const canCancelOrder = (status: string) => status === 'new' || status === 'pack';
+export const orderTransitions = (status: string): string[] => {
+  if (status === 'new') return ['pack', 'sent', 'cancel'];
+  if (status === 'pack') return ['sent', 'cancel'];
+  if (status === 'sent') return ['done'];
+  return [];
+};
